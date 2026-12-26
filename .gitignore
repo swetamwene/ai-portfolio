@@ -1,0 +1,43 @@
+# Secrets: never commit these. Only .env.example is tracked.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+client_secret*.json
+
+# Local tool state
+.vercel
+.claude/settings.local.json
+supabase/.temp/
+
+# Dependencies
+node_modules/
+.venv/
+venv/
+
+# Build output
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Caches and logs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
