@@ -5,7 +5,17 @@ import logging
 import sys
 
 # Extra keys copied into the JSON when a log call passes them.
-FIELDS = ("request_id", "method", "path", "status", "latency_ms")
+FIELDS = (
+    "request_id",
+    "method",
+    "path",
+    "status",
+    "latency_ms",
+    "tokens_in",
+    "tokens_out",
+    "cost_usd",
+    "refused",
+)
 
 
 class JsonFormatter(logging.Formatter):

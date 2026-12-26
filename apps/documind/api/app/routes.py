@@ -7,12 +7,16 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, Request
+from fastapi.responses import StreamingResponse
 
 from app import limits
+from app.answering import answer_events, retrieve, to_sse
 from app.errors import ApiError
 from app.ingestion import ingest_next_batch
+from app.providers.base import ProviderError, ProviderRateLimited
+from app.rate_limit import limited
 from app.repository import DocumentLimitReached, NewDocument, SessionExpired
-from app.schemas import DocumentOut, SessionOut, UploadIn, UploadOut
+from app.schemas import AskIn, DocumentOut, SessionOut, UploadIn, UploadOut
 from app.storage import StorageError
 
 router = APIRouter(prefix="/v1")
@@ -39,14 +43,14 @@ async def current_session(
 Session = Annotated[str, Depends(current_session)]
 
 
-@router.post("/sessions", status_code=201)
+@router.post("/sessions", status_code=201, dependencies=[limited("session")])
 async def create_session(request: Request) -> SessionOut:
     token = secrets.token_urlsafe(32)
     expires_at = await request.app.state.repo.create_session(hash_token(token), limits.SESSION_TTL)
     return SessionOut(token=token, expires_at=expires_at)
 
 
-@router.post("/uploads", status_code=201)
+@router.post("/uploads", status_code=201, dependencies=[limited("upload")])
 async def create_upload(request: Request, body: UploadIn, session: Session) -> UploadOut:
     extension = PurePosixPath(body.name).suffix.lower()
     mime = limits.MIME_BY_EXTENSION.get(extension)
@@ -86,10 +90,39 @@ async def get_document(request: Request, document_id: UUID, session: Session) ->
     return DocumentOut.model_validate(document)
 
 
-@router.post("/documents/{document_id}/ingest")
+@router.post("/documents/{document_id}/ingest", dependencies=[limited("ingest")])
 async def ingest(request: Request, document_id: UUID, session: Session) -> DocumentOut:
     state = request.app.state
     document = await ingest_next_batch(
         state.repo, state.storage, state.embedder, session, document_id
     )
     return DocumentOut.model_validate(document)
+
+
+@router.post("/ask", dependencies=[limited("ask")])
+async def ask(request: Request, body: AskIn, session: Session) -> StreamingResponse:
+    """Server-sent events: retrieval, token..., then done, refused or error."""
+    state = request.app.state
+    # Search before the stream starts, so these failures are ordinary HTTP errors.
+    try:
+        retrieval = await retrieve(state.repo, state.embedder, session, body.question, body.demo)
+    except ProviderRateLimited as exc:
+        message = "The model quota is used up for now. Try again shortly."
+        raise ApiError(429, "model_rate_limited", message, {"Retry-After": "60"}) from exc
+    except ProviderError as exc:
+        raise ApiError(502, "model_unavailable", "The model service failed. Try again.") from exc
+
+    events = answer_events(
+        state.repo,
+        state.generator,
+        retrieval,
+        session,
+        body.question,
+        state.settings.min_similarity,
+        request.state.request_id,
+    )
+    return StreamingResponse(
+        to_sse(events),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

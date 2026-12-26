@@ -12,7 +12,15 @@ import psycopg
 from psycopg.rows import dict_row
 
 from app.chunking import Chunk
-from app.repository import Document, DocumentLimitReached, Job, NewDocument, SessionExpired
+from app.repository import (
+    Document,
+    DocumentLimitReached,
+    Hit,
+    Job,
+    NewDocument,
+    QueryRecord,
+    SessionExpired,
+)
 
 # Part of every statement that touches a visitor's data. Expiry is checked here, in the
 # database, because the cleanup job runs only once a day.
@@ -131,6 +139,48 @@ update documind.documents set status = 'failed'
 where id = %(id)s and session_hash = %(session)s and {LIVE_SESSION}
 """
 
+# The operator is schema-qualified so it works whatever the role's search_path is.
+SIMILARITY = """1 - (c.embedding operator(extensions.<=>) %(embedding)s::extensions.vector)
+    as similarity"""
+
+HIT_COLUMNS = f"c.id as chunk_id, d.name as document, c.page, c.text, {SIMILARITY}"
+
+# Either the demo corpus or the visitor's own documents, never a mix.
+SEARCHABLE = f"""d.status = 'ready'
+  and case when %(demo)s then d.is_demo else d.session_hash = %(session)s end
+  and {LIVE_SESSION}"""
+
+SEARCH_VECTOR = f"""
+select {HIT_COLUMNS}
+from documind.chunks c
+join documind.documents d on d.id = c.document_id
+where {SEARCHABLE}
+order by similarity desc, c.id
+limit %(limit)s
+"""
+
+# plainto_tsquery requires every word, which often matches nothing for a whole question.
+# Turning its "&" into "|" matches any word and lets the rank sort them.
+SEARCH_TEXT = f"""
+select {HIT_COLUMNS}
+from documind.chunks c
+join documind.documents d on d.id = c.document_id
+cross join (
+    select replace(plainto_tsquery('english', %(question)s)::text, ' & ', ' | ')::tsquery
+) as q (query)
+where c.tsv @@ q.query and {SEARCHABLE}
+order by ts_rank_cd(c.tsv, q.query) desc, c.id
+limit %(limit)s
+"""
+
+RECORD_QUERY = f"""
+insert into documind.queries
+    (session_hash, question, chunk_ids, refused, latency_ms, tokens_in, tokens_out, cost_usd)
+select %(session)s, %(question)s, %(chunk_ids)s::bigint[], %(refused)s, %(latency_ms)s,
+       %(tokens_in)s, %(tokens_out)s, %(cost_usd)s
+where {LIVE_SESSION}
+"""
+
 
 class PostgresRepository:
     def __init__(self, url: str) -> None:
@@ -230,3 +280,29 @@ class PostgresRepository:
         async with self._transaction() as db:
             if (await db.execute(FAIL_JOB, values)).rowcount == 1:
                 await db.execute(FAIL_DOCUMENT, values)
+
+    async def search_vector(
+        self, session: str, embedding: list[float], demo: bool, limit: int
+    ) -> list[Hit]:
+        values = {"session": session, "embedding": str(embedding), "demo": demo, "limit": limit}
+        async with self._transaction() as db:
+            cursor = await db.execute(SEARCH_VECTOR, values)
+            return [Hit(**row) for row in await cursor.fetchall()]
+
+    async def search_text(
+        self, session: str, question: str, embedding: list[float], demo: bool, limit: int
+    ) -> list[Hit]:
+        values = {
+            "session": session,
+            "question": question,
+            "embedding": str(embedding),
+            "demo": demo,
+            "limit": limit,
+        }
+        async with self._transaction() as db:
+            cursor = await db.execute(SEARCH_TEXT, values)
+            return [Hit(**row) for row in await cursor.fetchall()]
+
+    async def record_query(self, session: str, record: QueryRecord) -> None:
+        async with self._transaction() as db:
+            await db.execute(RECORD_QUERY, {"session": session, **vars(record)})

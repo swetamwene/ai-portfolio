@@ -8,10 +8,13 @@ import pytest
 from app import postgres
 from scripts.migrate import MIGRATIONS
 
+# Pieces that are only ever used inside a statement.
+FRAGMENTS = {"LIVE_SESSION", "SIMILARITY", "HIT_COLUMNS", "SEARCHABLE"}
+
 STATEMENTS = {
     name: value
     for name, value in vars(postgres).items()
-    if name.isupper() and isinstance(value, str) and name != "LIVE_SESSION"
+    if name.isupper() and isinstance(value, str) and name not in FRAGMENTS
 }
 
 

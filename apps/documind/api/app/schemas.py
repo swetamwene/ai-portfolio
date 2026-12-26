@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import limits
+
 
 class Health(BaseModel):
     status: str
@@ -35,3 +37,8 @@ class DocumentOut(BaseModel):
     chunks_total: int | None
     error: str | None
     is_demo: bool
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=limits.MAX_QUESTION_CHARS, pattern=r"\S")
+    demo: bool = False  # search the shared demo corpus instead of your own documents

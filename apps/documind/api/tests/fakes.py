@@ -8,7 +8,9 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.repository import Document, DocumentLimitReached, Job, SessionExpired
+from app.providers.base import Usage
+from app.rate_limit import CounterError
+from app.repository import Document, DocumentLimitReached, Hit, Job, SessionExpired
 from app.storage import ObjectNotFound, ObjectTooLarge
 
 
@@ -17,6 +19,10 @@ class FakeRepository:
         self.sessions = {}  # hash -> expires_at
         self.docs = {}  # id -> dict
         self.chunks = {}  # id -> list of (chunk, vector)
+        self.vector_hits: list[Hit] = []  # what the searches return
+        self.text_hits: list[Hit] = []
+        self.searches = []
+        self.queries = []
 
     def _live(self, session):
         return session in self.sessions and self.sessions[session] > datetime.now(UTC)
@@ -87,6 +93,45 @@ class FakeRepository:
         if doc and doc["lease"] == lease:
             doc["view"] = replace(doc["view"], status="failed", error=error)
             doc["lease"] = None
+
+    async def search_vector(self, session, embedding, demo, limit):
+        self.searches.append(("vector", session, demo))
+        return self.vector_hits[:limit] if self._live(session) else []
+
+    async def search_text(self, session, question, embedding, demo, limit):
+        self.searches.append(("text", session, demo))
+        return self.text_hits[:limit] if self._live(session) else []
+
+    async def record_query(self, session, record):
+        if self._live(session):
+            self.queries.append(record)
+
+
+class FakeCounter:
+    def __init__(self):
+        self.counts = {}
+        self.broken = False
+
+    async def increment(self, key, ttl):
+        if self.broken:
+            raise CounterError("down")
+        self.counts[key] = self.counts.get(key, 0) + 1
+        return self.counts[key]
+
+
+class FakeGenerator:
+    def __init__(self):
+        self.pieces = ["The kettle ", "boils fast [1]."]
+        self.error = None
+        self.prompts = []
+
+    async def stream(self, system, prompt):
+        self.prompts.append((system, prompt))
+        for piece in self.pieces:
+            yield piece
+        if self.error:
+            raise self.error
+        yield Usage(100, 20)
 
 
 class FakeStorage:

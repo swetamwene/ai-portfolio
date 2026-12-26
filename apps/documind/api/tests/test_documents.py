@@ -3,7 +3,14 @@
 from uuid import uuid4
 
 import pytest
-from fakes import FakeEmbedder, FakeRepository, FakeStorage, make_pdf
+from fakes import (
+    FakeCounter,
+    FakeEmbedder,
+    FakeGenerator,
+    FakeRepository,
+    FakeStorage,
+    make_pdf,
+)
 from fastapi.testclient import TestClient
 
 from app import limits
@@ -15,7 +22,10 @@ from app.providers.base import ProviderError, ProviderRateLimited
 class World:
     def __init__(self):
         self.repo, self.storage, self.embedder = FakeRepository(), FakeStorage(), FakeEmbedder()
-        app = create_app(Settings(), self.repo, self.storage, self.embedder)
+        self.generator, self.counter = FakeGenerator(), FakeCounter()
+        app = create_app(
+            Settings(), self.repo, self.storage, self.embedder, self.generator, self.counter
+        )
         self.client = TestClient(app)
 
     def visitor(self):

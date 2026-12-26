@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     supabase_service_role_key: SecretStr = SecretStr("")
     gemini_api_key: SecretStr = SecretStr("")
     embedding_model: str = "gemini-embedding-2"
+    generation_model: str = "gemini-3.5-flash-lite"
+    # Refuse without calling the model if the closest passage is below this cosine
+    # similarity. 0 leaves the gate off until it is tuned on the development questions.
+    min_similarity: float = 0.0
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: SecretStr = SecretStr("")
+    vercel: str = ""  # Vercel sets VERCEL=1
     # Must match the vector(...) column in the migration.
     embedding_dim: int = 768
     # Our own choice: the docs state no per-request limit for batchEmbedContents.

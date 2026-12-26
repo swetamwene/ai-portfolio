@@ -1,12 +1,15 @@
-"""Gemini embeddings over REST.
+"""Gemini embeddings and generation over REST.
 
 gemini-embedding-2 takes the task as a text prefix (it has no task_type field), and
 normalises shortened vectors itself.
 """
 
+import json
+from collections.abc import AsyncIterator
+
 import httpx
 
-from app.providers.base import ProviderError, ProviderRateLimited
+from app.providers.base import ProviderError, ProviderRateLimited, Usage
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -75,3 +78,53 @@ class GeminiEmbedder:
         if any(len(vector) != self._dimensions for vector in vectors):
             raise ProviderError(f"expected {self._dimensions} dimensions per embedding")
         return vectors
+
+
+class GeminiGenerator:
+    def __init__(
+        self, client: httpx.AsyncClient, api_key: str, model: str, max_output_tokens: int
+    ) -> None:
+        self._client = client
+        self._api_key = api_key
+        self._url = f"{BASE_URL}/models/{model}:streamGenerateContent?alt=sse"
+        self._max_output_tokens = max_output_tokens
+
+    async def stream(self, system: str, prompt: str) -> AsyncIterator[str | Usage]:
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": self._max_output_tokens},
+        }
+        usage = Usage()
+        finish_reason = None
+        try:
+            async with self._client.stream(
+                "POST", self._url, headers={"x-goog-api-key": self._api_key}, json=body
+            ) as response:
+                if response.status_code == 429:
+                    raise ProviderRateLimited("generation quota reached")
+                if response.status_code != 200:
+                    raise ProviderError(f"generation returned HTTP {response.status_code}")
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    event = json.loads(line[5:])
+                    if counts := event.get("usageMetadata"):
+                        usage = Usage(
+                            counts.get("promptTokenCount", 0),
+                            counts.get("candidatesTokenCount", 0)
+                            + counts.get("thoughtsTokenCount", 0),
+                        )
+                    for candidate in event.get("candidates", [])[:1]:
+                        finish_reason = candidate.get("finishReason") or finish_reason
+                        for part in candidate.get("content", {}).get("parts", []):
+                            if part.get("text") and not part.get("thought"):
+                                yield part["text"]
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"generation failed: {type(exc).__name__}") from exc
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ProviderError("generation response had an unexpected shape") from exc
+        # A blocked or cut-off answer must not pass for a complete one.
+        if finish_reason != "STOP":
+            raise ProviderError(f"generation stopped early: {finish_reason}")
+        yield usage

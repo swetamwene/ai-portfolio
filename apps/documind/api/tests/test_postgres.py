@@ -15,7 +15,7 @@ import pytest
 from app.chunking import Chunk
 from app.loop import loop_factory
 from app.postgres import PostgresRepository
-from app.repository import DocumentLimitReached, NewDocument, SessionExpired
+from app.repository import DocumentLimitReached, NewDocument, QueryRecord, SessionExpired
 from scripts.migrate import migrate
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -175,3 +175,85 @@ def test_a_short_insert_rolls_the_whole_batch_back(repo):
         run(save_both(repo))
     assert chunk_count() == 0
     assert execute("select cursor from documind.jobs") == [(0,)]
+
+
+def one_hot(position):
+    return [1.0 if i == position else 0.0 for i in range(768)]
+
+
+async def ready_document(repo, session, texts, positions):
+    await repo.create_session(session, timedelta(hours=1))
+    document = new_document()
+    await repo.create_document(session, document, limit=3)
+    lease = uuid4()
+    await repo.claim_job(session, document.id, lease, 60)
+    chunks = [Chunk(i, i + 1, text) for i, text in enumerate(texts)]
+    vectors = [one_hot(p) for p in positions]
+    assert await repo.save_batch(
+        session, document.id, lease, 0, chunks, vectors, len(chunks), len(chunks)
+    )
+    return document.id
+
+
+TEXTS = ["Descaling the kettle needs vinegar.", "Penguins are counted at dawn."]
+
+
+def test_vector_and_text_search(repo):
+    async def go():
+        await ready_document(repo, "me", TEXTS, [0, 1])
+        nearest = await repo.search_vector("me", one_hot(1), False, 10)
+        assert [h.page for h in nearest] == [2, 1]
+        assert nearest[0].similarity == pytest.approx(1.0)
+        assert nearest[1].similarity == pytest.approx(0.0)
+        # Any word is enough, stemmed; requiring all of them would match nothing.
+        [hit] = await repo.search_text("me", "How do I descale a submarine?", one_hot(1), False, 10)
+        assert (hit.page, hit.document) == (1, "a.txt")
+        for question in ("zeppelin", "the of and", "'; drop table x; -- | & !"):
+            assert await repo.search_text("me", question, one_hot(0), False, 10) == []
+
+    run(go())
+
+
+def test_search_stays_inside_the_session_and_its_expiry(repo):
+    async def go():
+        await ready_document(repo, "owner", TEXTS, [0, 1])
+        await repo.create_session("other", timedelta(hours=1))
+        for demo in (False, True):
+            assert await repo.search_vector("other", one_hot(0), demo, 10) == []
+            assert await repo.search_text("other", "kettle", one_hot(0), demo, 10) == []
+        expire("owner")
+        assert await repo.search_vector("owner", one_hot(0), False, 10) == []
+        assert await repo.search_text("owner", "kettle", one_hot(0), False, 10) == []
+
+    run(go())
+
+
+def test_demo_search_sees_only_demo_documents(repo):
+    async def go():
+        document_id = await ready_document(repo, "seed", TEXTS, [0, 1])
+        execute(
+            "update documind.documents set is_demo = true, session_hash = null where id = %s",
+            document_id,
+        )
+        await ready_document(repo, "me", ["My own kettle notes."], [2])
+        demo = await repo.search_vector("me", one_hot(0), True, 10)
+        own = await repo.search_vector("me", one_hot(0), False, 10)
+        assert sorted(h.text for h in demo) == sorted(TEXTS)
+        assert [h.text for h in own] == ["My own kettle notes."]
+
+    run(go())
+
+
+def test_record_query(repo):
+    record = QueryRecord("why?", [1, 2], False, 12, 100, 20, 0.00008)
+
+    async def go():
+        await repo.create_session("me", timedelta(hours=1))
+        await repo.record_query("me", record)
+        expire("me")
+        await repo.record_query("me", record)
+
+    run(go())
+    assert execute("select question, chunk_ids, tokens_out from documind.queries") == [
+        ("why?", [1, 2], 20)
+    ]
