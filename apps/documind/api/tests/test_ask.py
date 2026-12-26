@@ -180,3 +180,10 @@ def test_streamed_request_logs_the_full_duration(world):
         logging.getLogger("documind").removeHandler(handler)
     [request] = [e for e in entries if e.get("path") == "/v1/ask"]
     assert request["latency_ms"] >= 300
+
+
+def test_uncited_sentences_are_kept_and_counted(world):
+    world.generator.pieces = ["It boils fast [1]. It is also blue. Buy two."]
+    done = ask(world)[-1][1]
+    assert [s["sources"] for s in done["sentences"]] == [[1], [], []]
+    assert done["uncited_sentences"] == 2

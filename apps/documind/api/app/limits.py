@@ -26,15 +26,21 @@ MAX_OUTPUT_TOKENS = 2048  # includes any thinking tokens
 
 @dataclass(frozen=True)
 class Rate:
-    per_ip: int
-    ip_window: int  # seconds
-    per_day: int  # all visitors together, to protect the free quota
+    per_ip: int  # short burst limit ...
+    ip_window: int  # ... over this many seconds
+    per_ip_day: int  # one visitor's share of a day
+    per_day: int | None  # all visitors together, to protect the free quota
 
 
 # Placeholders until the real free-tier quotas are read from AI Studio.
 RATES = {
-    "ask": Rate(per_ip=10, ip_window=60, per_day=200),
-    "ingest": Rate(per_ip=30, ip_window=60, per_day=300),  # up to 8 calls per document
-    "upload": Rate(per_ip=10, ip_window=3600, per_day=100),
-    "session": Rate(per_ip=10, ip_window=3600, per_day=500),
+    "ask": Rate(per_ip=10, ip_window=60, per_ip_day=30, per_day=200),
+    # Calls only. The shared embedding quota is counted in chunks, below.
+    "ingest": Rate(per_ip=30, ip_window=60, per_ip_day=100, per_day=None),
+    "upload": Rate(per_ip=10, ip_window=3600, per_ip_day=15, per_day=100),
+    "session": Rate(per_ip=10, ip_window=3600, per_ip_day=30, per_day=500),
 }
+
+# Chunks embedded per day. One ingest call embeds up to INGEST_BATCH of them.
+CHUNKS_PER_IP_DAY = 400  # enough for one document of the maximum size, plus some
+CHUNKS_PER_DAY = 2000

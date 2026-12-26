@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+import time
 from pathlib import PurePosixPath
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -14,7 +15,7 @@ from app.answering import answer_events, retrieve, to_sse
 from app.errors import ApiError
 from app.ingestion import ingest_next_batch
 from app.providers.base import ProviderError, ProviderRateLimited
-from app.rate_limit import limited
+from app.rate_limit import chunk_quota, client_ip, count_shared, limited
 from app.repository import DocumentLimitReached, NewDocument, SessionExpired
 from app.schemas import AskIn, DocumentOut, SessionOut, UploadIn, UploadOut
 from app.storage import StorageError
@@ -43,8 +44,15 @@ async def current_session(
 Session = Annotated[str, Depends(current_session)]
 
 
+# Each route has a per-IP limit as a dependency, so it runs before the session check. The
+# shared daily count is taken inside the route, once the session and body are known good.
+async def _count_shared(request: Request, action: str) -> None:
+    await count_shared(request.app.state.counter, action, time.time())
+
+
 @router.post("/sessions", status_code=201, dependencies=[limited("session")])
 async def create_session(request: Request) -> SessionOut:
+    await _count_shared(request, "session")
     token = secrets.token_urlsafe(32)
     expires_at = await request.app.state.repo.create_session(hash_token(token), limits.SESSION_TTL)
     return SessionOut(token=token, expires_at=expires_at)
@@ -59,6 +67,7 @@ async def create_upload(request: Request, body: UploadIn, session: Session) -> U
     if body.size > limits.MAX_FILE_BYTES:
         raise ApiError(413, "file_too_large", "The file is larger than 4 MB.")
 
+    await _count_shared(request, "upload")
     document_id = uuid4()
     path = f"{document_id}{extension}"  # never the user's file name
     try:
@@ -93,8 +102,13 @@ async def get_document(request: Request, document_id: UUID, session: Session) ->
 @router.post("/documents/{document_id}/ingest", dependencies=[limited("ingest")])
 async def ingest(request: Request, document_id: UUID, session: Session) -> DocumentOut:
     state = request.app.state
+    ip = client_ip(request)
+
+    def quota(chunks: int):
+        return chunk_quota(state.counter, ip, chunks, time.time())
+
     document = await ingest_next_batch(
-        state.repo, state.storage, state.embedder, session, document_id
+        state.repo, state.storage, state.embedder, quota, session, document_id
     )
     return DocumentOut.model_validate(document)
 
@@ -102,6 +116,7 @@ async def ingest(request: Request, document_id: UUID, session: Session) -> Docum
 @router.post("/ask", dependencies=[limited("ask")])
 async def ask(request: Request, body: AskIn, session: Session) -> StreamingResponse:
     """Server-sent events: retrieval, token..., then done, refused or error."""
+    await _count_shared(request, "ask")
     state = request.app.state
     # Search before the stream starts, so these failures are ordinary HTTP errors.
     try:

@@ -112,10 +112,10 @@ class FakeCounter:
         self.counts = {}
         self.broken = False
 
-    async def increment(self, key, ttl):
+    async def increment(self, key, ttl, amount=1):
         if self.broken:
             raise CounterError("down")
-        self.counts[key] = self.counts.get(key, 0) + 1
+        self.counts[key] = self.counts.get(key, 0) + amount
         return self.counts[key]
 
 

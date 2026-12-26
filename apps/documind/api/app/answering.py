@@ -4,6 +4,7 @@ Hallucination control, in order:
 1. No passages, or the closest one is too dissimilar: refuse without calling the model.
 2. The model is told to reply NOT_FOUND when the passages do not hold the answer.
 3. An answer that cites none of the passages sent is withdrawn.
+One citation is enough to keep an answer, so uncited sentences are counted and labelled.
 
 Prompt injection: passages are escaped and delimited as data, the model has no tools, and
 the client renders plain text. This limits what a hostile document can do; it cannot
@@ -113,6 +114,11 @@ def read_citations(answer: str, passage_count: int) -> tuple[str, list[dict]]:
     return answer, sentences
 
 
+def count_uncited(sentences: list[dict]) -> int:
+    """Sentences with no source. The evals report this alongside citation correctness."""
+    return sum(not sentence["sources"] for sentence in sentences)
+
+
 async def answer_events(
     repo: Repository,
     generator: Generator,
@@ -162,7 +168,15 @@ async def answer_events(
                     yield "refused", {"reason": "no_citations"}
                 else:
                     refused = False
-                    yield "done", {"answer": answer, "sentences": sentences, "citations": cited}
+                    yield (
+                        "done",
+                        {
+                            "answer": answer,
+                            "sentences": sentences,  # one with no sources is marked by the UI
+                            "citations": cited,
+                            "uncited_sentences": count_uncited(sentences),
+                        },
+                    )
     except ProviderRateLimited:
         yield (
             "error",

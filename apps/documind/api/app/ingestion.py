@@ -6,6 +6,8 @@ costs some CPU but avoids storing half-processed text.
 """
 
 import asyncio
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from uuid import UUID, uuid4
 
 from app import limits
@@ -16,9 +18,17 @@ from app.providers.base import Embedder, ProviderError, ProviderRateLimited
 from app.repository import Document, Job, Repository
 from app.storage import ObjectNotFound, ObjectTooLarge, Storage, StorageError
 
+# Given a chunk count, holds that much embedding quota while the block runs.
+Quota = Callable[[int], AbstractAsyncContextManager]
+
 
 async def ingest_next_batch(
-    repo: Repository, storage: Storage, embedder: Embedder, session: str, document_id: UUID
+    repo: Repository,
+    storage: Storage,
+    embedder: Embedder,
+    quota: Quota,
+    session: str,
+    document_id: UUID,
 ) -> Document:
     lease = uuid4()
     job = await repo.claim_job(session, document_id, lease, limits.LEASE_SECONDS)
@@ -29,7 +39,7 @@ async def ingest_next_batch(
         raise ApiError(409, "already_processing", "This document is already being processed.")
 
     try:
-        await _process(repo, storage, embedder, session, document_id, lease, job)
+        await _process(repo, storage, embedder, quota, session, document_id, lease, job)
     except UnreadableDocument as exc:  # permanent: retrying the same file cannot help
         await repo.fail_document(session, document_id, lease, str(exc))
     except Exception as exc:  # temporary: free the job so the next call can retry
@@ -42,6 +52,7 @@ async def _process(
     repo: Repository,
     storage: Storage,
     embedder: Embedder,
+    quota: Quota,
     session: str,
     document_id: UUID,
     lease: UUID,
@@ -55,7 +66,8 @@ async def _process(
     # Parsing is CPU work; a thread keeps the event loop responsive.
     pages, chunks = await asyncio.to_thread(_parse, data, job.mime)
     batch = chunks[job.cursor : job.cursor + limits.INGEST_BATCH]
-    vectors = await embedder.embed_documents(job.name, [chunk.text for chunk in batch])
+    async with quota(len(batch)):
+        vectors = await embedder.embed_documents(job.name, [chunk.text for chunk in batch])
     saved = await repo.save_batch(
         session, document_id, lease, job.cursor, batch, vectors, len(chunks), pages
     )
