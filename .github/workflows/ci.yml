@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# CI only reads code. Tests mock the LLM, so no secrets are needed here.
+permissions:
+  contents: read
+
+jobs:
+  # Finds the apps that exist, so adding a project needs no change to this file.
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.find.outputs.node }}
+      python: ${{ steps.find.outputs.python }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fail if an env file is tracked
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$'; then
+            echo "::error::Env files must not be committed."
+            exit 1
+          fi
+
+      - name: Find apps
+        id: find
+        run: |
+          node=(); python=()
+          shopt -s nullglob
+          for dir in apps/*/web apps/*/api; do
+            if [ -f "$dir/package.json" ]; then
+              node+=("$dir")
+            elif [ -f "$dir/requirements.txt" ]; then
+              python+=("$dir")
+            else
+              # Fail loudly: a skipped app would look like a passing one.
+              echo "::error::$dir has no package.json or requirements.txt"
+              exit 1
+            fi
+          done
+          to_json() { jq -cn '$ARGS.positional' --args "$@"; }
+          echo "node=$(to_json "${node[@]}")" >> "$GITHUB_OUTPUT"
+          echo "python=$(to_json "${python[@]}")" >> "$GITHUB_OUTPUT"
+
+  node:
+    needs: detect
+    if: needs.detect.outputs.node != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.detect.outputs.node) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build --if-present
+
+  python:
+    needs: detect
+    if: needs.detect.outputs.python != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.detect.outputs.python) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ${{ matrix.dir }}/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
