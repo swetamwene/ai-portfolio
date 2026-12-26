@@ -4,21 +4,31 @@ Last updated: 2026-12-26
 
 ## Done
 
-- Git repository and public GitHub repo `ai-portfolio`
-- `.gitignore` covering env files, keys, dependencies and build output
-- CI workflow (no apps yet, so only the env-file check and app detection run)
-- Root README
+- Repository, CI workflow and root README
+- DocuMind (branch `feat/documind`, not pushed):
+  - API: upload, resumable ingestion, hybrid retrieval, streamed cited answers, rate limits, daily cleanup
+  - Web app: upload, progress, streamed answer with sources
+  - Supabase: migration `001_init` applied and the `documind-uploads` bucket created
 
 ## Next step
 
-Project 1, DocuMind. **Blocked until** the Supabase project and environment configuration are ready.
+DocuMind, each needing approval: demo documents, eval set and evals page, then deployment.
 
-- [ ] Supabase project created (one project shared by all apps)
-- [ ] `DATABASE_URL` (transaction pooler), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-- [ ] `GEMINI_API_KEY`
-- [ ] `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
+Also open:
 
-Values go in an untracked `.env` file or `vercel env add`, never in chat or in git.
+- Set the daily caps from the real Gemini free-tier limits
+- Tune `MIN_SIMILARITY` on development questions (it is 0, so that check is off)
+- README and `INTERVIEW.md`
+- Deploy the API in the same region as the database; reuse database connections within a request
+
+## Run DocuMind locally
+
+```
+cd apps/documind/api && uv run --env-file ../../../.env python scripts/dev.py
+cd apps/documind/web && npm run dev
+```
+
+Then open http://localhost:3000.
 
 ## Live URLs
 
