@@ -7,6 +7,9 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    database_url: SecretStr = SecretStr("")
+    supabase_url: str = ""
+    supabase_service_role_key: SecretStr = SecretStr("")
     gemini_api_key: SecretStr = SecretStr("")
     embedding_model: str = "gemini-embedding-2"
     # Must match the vector(...) column in the migration.

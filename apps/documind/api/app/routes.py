@@ -1,0 +1,95 @@
+"""Version 1 routes."""
+
+import hashlib
+import secrets
+from pathlib import PurePosixPath
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, Header, Request
+
+from app import limits
+from app.errors import ApiError
+from app.ingestion import ingest_next_batch
+from app.repository import DocumentLimitReached, NewDocument, SessionExpired
+from app.schemas import DocumentOut, SessionOut, UploadIn, UploadOut
+from app.storage import StorageError
+
+router = APIRouter(prefix="/v1")
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _expired() -> ApiError:
+    return ApiError(401, "session_expired", "Your session has expired. Start a new one.")
+
+
+async def current_session(
+    request: Request, x_session_token: Annotated[str, Header(max_length=100)] = ""
+) -> str:
+    """The caller's session hash. Queries check expiry again; this gives a clear error."""
+    session = hash_token(x_session_token)
+    if not x_session_token or not await request.app.state.repo.session_is_live(session):
+        raise _expired()
+    return session
+
+
+Session = Annotated[str, Depends(current_session)]
+
+
+@router.post("/sessions", status_code=201)
+async def create_session(request: Request) -> SessionOut:
+    token = secrets.token_urlsafe(32)
+    expires_at = await request.app.state.repo.create_session(hash_token(token), limits.SESSION_TTL)
+    return SessionOut(token=token, expires_at=expires_at)
+
+
+@router.post("/uploads", status_code=201)
+async def create_upload(request: Request, body: UploadIn, session: Session) -> UploadOut:
+    extension = PurePosixPath(body.name).suffix.lower()
+    mime = limits.MIME_BY_EXTENSION.get(extension)
+    if mime is None:
+        raise ApiError(415, "unsupported_type", "Upload a PDF, TXT or MD file.")
+    if body.size > limits.MAX_FILE_BYTES:
+        raise ApiError(413, "file_too_large", "The file is larger than 4 MB.")
+
+    document_id = uuid4()
+    path = f"{document_id}{extension}"  # never the user's file name
+    try:
+        upload_url = await request.app.state.storage.create_upload_url(path)
+        document = NewDocument(document_id, body.name, mime, body.size, path)
+        await request.app.state.repo.create_document(
+            session, document, limits.MAX_DOCUMENTS_PER_SESSION
+        )
+    except StorageError as exc:
+        raise ApiError(502, "storage_unavailable", "File storage failed. Try again.") from exc
+    except SessionExpired as exc:
+        raise _expired() from exc
+    except DocumentLimitReached as exc:
+        raise ApiError(409, "document_limit", "This session already has 3 documents.") from exc
+    return UploadOut(document_id=document_id, upload_url=upload_url, content_type=mime)
+
+
+@router.get("/documents")
+async def list_documents(request: Request, session: Session) -> list[DocumentOut]:
+    documents = await request.app.state.repo.list_documents(session)
+    return [DocumentOut.model_validate(document) for document in documents]
+
+
+@router.get("/documents/{document_id}")
+async def get_document(request: Request, document_id: UUID, session: Session) -> DocumentOut:
+    document = await request.app.state.repo.get_document(session, document_id)
+    if document is None:
+        raise ApiError(404, "not_found", "Document not found.")
+    return DocumentOut.model_validate(document)
+
+
+@router.post("/documents/{document_id}/ingest")
+async def ingest(request: Request, document_id: UUID, session: Session) -> DocumentOut:
+    state = request.app.state
+    document = await ingest_next_batch(
+        state.repo, state.storage, state.embedder, session, document_id
+    )
+    return DocumentOut.model_validate(document)

@@ -2,3 +2,5 @@ fastapi==0.168.5
 pydantic==2.14.4
 pydantic-settings==2.16.4
 httpx==0.29.0
+psycopg[binary]==3.3.11
+pypdf==7.4.2
