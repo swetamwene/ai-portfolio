@@ -44,3 +44,8 @@ RATES = {
 # Chunks embedded per day. One ingest call embeds up to INGEST_BATCH of them.
 CHUNKS_PER_IP_DAY = 400  # enough for one document of the maximum size, plus some
 CHUNKS_PER_DAY = 2000
+
+# The daily cleanup waits this long after expiry, so an upload URL issued just before a
+# session expired (valid 2 hours) cannot add a file after its rows are gone.
+CLEANUP_GRACE = timedelta(hours=2)
+CLEANUP_BATCH = 500  # sessions per run, the most one day can create

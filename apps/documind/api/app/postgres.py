@@ -181,6 +181,25 @@ select %(session)s, %(question)s, %(chunk_ids)s::bigint[], %(refused)s, %(latenc
 where {LIVE_SESSION}
 """
 
+# Cleanup is the one job that works on expired sessions instead of rejecting them.
+SELECT_EXPIRED = """
+select token_hash from documind.sessions
+where expires_at < now() - %(grace)s
+order by expires_at
+limit %(limit)s
+"""
+
+SELECT_EXPIRED_PATHS = """
+select d.storage_path from documind.documents d
+join documind.sessions s on s.token_hash = d.session_hash
+where s.token_hash = any(%(sessions)s) and s.expires_at < now()
+"""
+
+DELETE_EXPIRED = """
+delete from documind.sessions
+where token_hash = any(%(sessions)s) and expires_at < now()
+"""
+
 
 class PostgresRepository:
     def __init__(self, url: str) -> None:
@@ -306,3 +325,14 @@ class PostgresRepository:
     async def record_query(self, session: str, record: QueryRecord) -> None:
         async with self._transaction() as db:
             await db.execute(RECORD_QUERY, {"session": session, **vars(record)})
+
+    async def expired_sessions(self, grace: timedelta, limit: int) -> tuple[list[str], list[str]]:
+        async with self._transaction() as db:
+            cursor = await db.execute(SELECT_EXPIRED, {"grace": grace, "limit": limit})
+            sessions = [row["token_hash"] for row in await cursor.fetchall()]
+            cursor = await db.execute(SELECT_EXPIRED_PATHS, {"sessions": sessions})
+            return sessions, [row["storage_path"] for row in await cursor.fetchall()]
+
+    async def delete_expired_sessions(self, sessions: list[str]) -> int:
+        async with self._transaction() as db:
+            return (await db.execute(DELETE_EXPIRED, {"sessions": sessions})).rowcount

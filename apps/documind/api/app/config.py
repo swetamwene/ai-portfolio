@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     upstash_redis_rest_url: str = ""
     upstash_redis_rest_token: SecretStr = SecretStr("")
     vercel: str = ""  # Vercel sets VERCEL=1
+    cron_secret: SecretStr = SecretStr("")  # Vercel sends it with cron requests
     # Must match the vector(...) column in the migration.
     embedding_dim: int = 768
     # Our own choice: the docs state no per-request limit for batchEmbedContents.

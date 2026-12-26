@@ -187,3 +187,13 @@ def test_uncited_sentences_are_kept_and_counted(world):
     done = ask(world)[-1][1]
     assert [s["sources"] for s in done["sentences"]] == [[1], [], []]
     assert done["uncited_sentences"] == 2
+
+
+def test_stored_latency_includes_retrieval(world, monkeypatch):
+    async def slow_embed(question):
+        await asyncio.sleep(0.3)
+        return [0.0, 1.0]
+
+    monkeypatch.setattr(world.embedder, "embed_query", slow_embed)
+    ask(world)
+    assert world.repo.queries[0].latency_ms >= 300

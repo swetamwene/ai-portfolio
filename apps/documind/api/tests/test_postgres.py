@@ -257,3 +257,21 @@ def test_record_query(repo):
     assert execute("select question, chunk_ids, tokens_out from documind.queries") == [
         ("why?", [1, 2], 20)
     ]
+
+
+def test_cleanup_finds_and_deletes_only_long_expired_sessions(repo):
+    async def go():
+        for name in ("old", "recent", "live"):
+            await session_with_document(repo, name)
+        age = "update documind.sessions set expires_at = now() - %s::interval where token_hash = %s"
+        execute(age, "1 day", "old")
+        execute(age, "1 minute", "recent")
+        sessions, paths = await repo.expired_sessions(timedelta(hours=2), 10)
+        assert sessions == ["old"] and len(paths) == 1
+        # Even if asked to, it never deletes a live session.
+        assert await repo.delete_expired_sessions(["old", "live"]) == 1
+
+    run(go())
+    left = execute("select token_hash from documind.sessions order by 1")
+    assert left == [("live",), ("recent",)]
+    assert execute("select count(*) from documind.documents") == [(2,)]

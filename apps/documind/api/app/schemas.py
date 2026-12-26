@@ -42,3 +42,8 @@ class DocumentOut(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=limits.MAX_QUESTION_CHARS, pattern=r"\S")
     demo: bool = False  # search the shared demo corpus instead of your own documents
+
+
+class CleanupOut(BaseModel):
+    deleted_sessions: int
+    deleted_files: int

@@ -11,7 +11,7 @@ from uuid import UUID
 from app.providers.base import Usage
 from app.rate_limit import CounterError
 from app.repository import Document, DocumentLimitReached, Hit, Job, SessionExpired
-from app.storage import ObjectNotFound, ObjectTooLarge
+from app.storage import ObjectNotFound, ObjectTooLarge, StorageError
 
 
 class FakeRepository:
@@ -106,6 +106,19 @@ class FakeRepository:
         if self._live(session):
             self.queries.append(record)
 
+    async def expired_sessions(self, grace, limit):
+        cutoff = datetime.now(UTC) - grace
+        sessions = [s for s, expires in self.sessions.items() if expires < cutoff][:limit]
+        paths = [d["new"].storage_path for d in self.docs.values() if d["session"] in sessions]
+        return sessions, paths
+
+    async def delete_expired_sessions(self, sessions):
+        gone = [s for s in sessions if s in self.sessions and not self._live(s)]
+        for session in gone:
+            del self.sessions[session]
+        self.docs = {i: d for i, d in self.docs.items() if d["session"] not in gone}
+        return len(gone)
+
 
 class FakeCounter:
     def __init__(self):
@@ -137,6 +150,7 @@ class FakeGenerator:
 class FakeStorage:
     def __init__(self):
         self.objects = {}  # path -> bytes
+        self.broken = False
 
     async def create_upload_url(self, path):
         return f"https://storage.example/{path}?token=t"
@@ -147,6 +161,12 @@ class FakeStorage:
         if len(self.objects[path]) > max_bytes:
             raise ObjectTooLarge(path)
         return self.objects[path]
+
+    async def delete(self, paths):
+        if self.broken:
+            raise StorageError("down")
+        for path in paths:
+            self.objects.pop(path, None)
 
 
 class FakeEmbedder:

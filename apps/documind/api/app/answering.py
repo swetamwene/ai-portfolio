@@ -127,9 +127,9 @@ async def answer_events(
     question: str,
     min_similarity: float,
     request_id: str,
+    started: float,  # time.perf_counter() when the request began, before retrieval
 ) -> AsyncIterator[tuple[str, dict]]:
     """Yield (event, data) pairs ending in exactly one of done, refused or error."""
-    started = time.perf_counter()
     passages = retrieval.passages
     usage = Usage()
     refused = True

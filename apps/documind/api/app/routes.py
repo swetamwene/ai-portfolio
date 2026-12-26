@@ -17,7 +17,7 @@ from app.ingestion import ingest_next_batch
 from app.providers.base import ProviderError, ProviderRateLimited
 from app.rate_limit import chunk_quota, client_ip, count_shared, limited
 from app.repository import DocumentLimitReached, NewDocument, SessionExpired
-from app.schemas import AskIn, DocumentOut, SessionOut, UploadIn, UploadOut
+from app.schemas import AskIn, CleanupOut, DocumentOut, SessionOut, UploadIn, UploadOut
 from app.storage import StorageError
 
 router = APIRouter(prefix="/v1")
@@ -116,6 +116,7 @@ async def ingest(request: Request, document_id: UUID, session: Session) -> Docum
 @router.post("/ask", dependencies=[limited("ask")])
 async def ask(request: Request, body: AskIn, session: Session) -> StreamingResponse:
     """Server-sent events: retrieval, token..., then done, refused or error."""
+    started = time.perf_counter()
     await _count_shared(request, "ask")
     state = request.app.state
     # Search before the stream starts, so these failures are ordinary HTTP errors.
@@ -135,9 +136,34 @@ async def ask(request: Request, body: AskIn, session: Session) -> StreamingRespo
         body.question,
         state.settings.min_similarity,
         request.state.request_id,
+        started,
     )
     return StreamingResponse(
         to_sse(events),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/cron/daily")
+async def daily_cleanup(
+    request: Request, authorization: Annotated[str, Header()] = ""
+) -> CleanupOut:
+    """Run once a day by Vercel. Its database query also keeps the free project awake."""
+    secret = request.app.state.settings.cron_secret.get_secret_value()
+    # With no secret configured, nobody can run it.
+    if not secret or not secrets.compare_digest(
+        authorization.encode(), f"Bearer {secret}".encode()
+    ):
+        raise ApiError(401, "unauthorized", "Not allowed.")
+
+    state = request.app.state
+    sessions, paths = await state.repo.expired_sessions(limits.CLEANUP_GRACE, limits.CLEANUP_BATCH)
+    # Files first: the rows are the only record of what to delete. If this fails the rows
+    # stay, and tomorrow's run tries again.
+    try:
+        await state.storage.delete(paths)
+    except StorageError as exc:
+        raise ApiError(502, "storage_unavailable", "File storage failed.") from exc
+    deleted = await state.repo.delete_expired_sessions(sessions)
+    return CleanupOut(deleted_sessions=deleted, deleted_files=len(paths))

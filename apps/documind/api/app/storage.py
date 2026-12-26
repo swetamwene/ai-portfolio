@@ -22,6 +22,8 @@ class Storage(Protocol):
 
     async def download(self, path: str, max_bytes: int) -> bytes: ...
 
+    async def delete(self, paths: list[str]) -> None: ...
+
 
 class SupabaseStorage:
     def __init__(self, client: httpx.AsyncClient, url: str, key: str, bucket: str) -> None:
@@ -61,6 +63,21 @@ class SupabaseStorage:
         except httpx.HTTPError as exc:
             raise StorageError(f"download failed: {type(exc).__name__}") from exc
         return bytes(data)
+
+    async def delete(self, paths: list[str]) -> None:
+        """Paths that no longer exist are not an error, so a retry is safe."""
+        if not paths:
+            return
+        try:
+            response = await self._client.request(
+                "DELETE",
+                f"{self._base}/object/{self._bucket}",
+                headers=self._headers,
+                json={"prefixes": paths},  # exact object names
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise StorageError("could not delete files") from exc
 
 
 def _is_missing(response: httpx.Response) -> bool:

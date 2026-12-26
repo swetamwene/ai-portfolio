@@ -28,7 +28,16 @@ def test_statement_parses(name):
     assert pglast.parse_sql(re.sub(r"%\(\w+\)s", "$1", STATEMENTS[name]))
 
 
-@pytest.mark.parametrize("name", sorted(set(STATEMENTS) - {"CREATE_SESSION"}))
+# The cleanup job is meant to act on expired sessions, and only on those.
+CLEANUP = {"SELECT_EXPIRED", "SELECT_EXPIRED_PATHS", "DELETE_EXPIRED"}
+
+
+@pytest.mark.parametrize("name", sorted(CLEANUP))
+def test_cleanup_only_touches_expired_sessions(name):
+    assert "expires_at < now()" in STATEMENTS[name]
+
+
+@pytest.mark.parametrize("name", sorted(set(STATEMENTS) - CLEANUP - {"CREATE_SESSION"}))
 def test_every_statement_rejects_expired_sessions(name):
     assert "expires_at > now()" in STATEMENTS[name]
 

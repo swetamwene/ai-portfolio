@@ -48,3 +48,22 @@ def test_legacy_jwt_key_is_also_a_bearer_token():
 def test_download_errors(response, error):
     with pytest.raises(error):
         run(lambda request: response, lambda s: s.download("a.txt", 10))
+
+
+def test_delete_sends_exact_paths_and_skips_an_empty_list():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json=[])
+
+    run(handler, lambda s: s.delete([]))
+    run(handler, lambda s: s.delete(["a.txt", "b.pdf"]))
+    [request] = seen
+    assert (request.method, request.url.path) == ("DELETE", "/storage/v1/object/bucket")
+    assert request.content == b'{"prefixes":["a.txt","b.pdf"]}'
+
+
+def test_delete_failure_raises():
+    with pytest.raises(StorageError):
+        run(lambda request: httpx.Response(500), lambda s: s.delete(["a.txt"]))
