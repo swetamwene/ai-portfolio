@@ -24,14 +24,12 @@ class Settings(BaseSettings):
     embedding_dim: int = 768
     # Our own choice: the docs state no per-request limit for batchEmbedContents.
     embedding_batch_size: int = 50
-    web_origin: str = ""
+    web_origin: str = ""  # one or more web URLs, separated by commas
 
     @property
     def cors_origins(self) -> list[str]:
-        origins = ["http://localhost:3000"]
-        if self.web_origin:
-            origins.append(self.web_origin.rstrip("/"))
-        return origins
+        deployed = [url.strip().rstrip("/") for url in self.web_origin.split(",")]
+        return ["http://localhost:3000", *filter(None, deployed)]
 
 
 @lru_cache

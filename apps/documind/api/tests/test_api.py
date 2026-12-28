@@ -72,6 +72,16 @@ def test_cors_allows_only_the_web_app_and_localhost():
         assert (response.headers.get("access-control-allow-origin") == origin) is allowed
 
 
+def test_web_origin_can_list_several_urls():
+    settings = Settings(web_origin="https://a.example/, https://b.example,")
+    assert settings.cors_origins == [
+        "http://localhost:3000",
+        "https://a.example",
+        "https://b.example",
+    ]
+    assert Settings(web_origin="").cors_origins == ["http://localhost:3000"]
+
+
 def test_request_log_line_is_json_with_id_and_latency():
     records: list[str] = []
 
