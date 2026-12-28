@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+/* A reading desk: warm paper, ink and a highlighter. */
+@theme {
+  --color-paper: #faf6ec;
+  --color-paper-deep: #f1ead8;
+  --color-ink: #1f2430;
+  --color-ink-soft: #565d6d;
+  --color-rule: #d8cfb8;
+  --color-marker: #ffe066;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}

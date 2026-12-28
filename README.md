@@ -2,7 +2,7 @@
 
 Ten AI and backend projects in one repository, built to run on free tiers and deploy to Vercel.
 
-**Status:** repository setup only. No project has been built or deployed yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status:** DocuMind is deployed; its demo documents and evals are still to come. The other projects have not been started. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Projects
 
@@ -10,7 +10,7 @@ Listed in build order. Each link goes to the build spec; app code and live links
 
 | # | Project | What it will do | Status | Live |
 |---|---------|-----------------|--------|------|
-| 1 | [DocuMind](.claude/skills/documind/SKILL.md) | Cited document Q&A with hybrid search and evals | Not started | - |
+| 1 | [DocuMind](.claude/skills/documind/SKILL.md) | Cited document Q&A with hybrid search and evals | In progress | [Open](https://documind.swetayadav.online) |
 | 2 | [AgentDesk](.claude/skills/agentdesk/SKILL.md) | Support agents that pause for human approval | Not started | - |
 | 3 | [LLM Gateway](.claude/skills/llm-gateway/SKILL.md) | Routing, caching, rate limits and cost tracking | Not started | - |
 | 4 | [EvalForge](.claude/skills/evalforge/SKILL.md) | Prompt and model regression testing | Not started | - |
