@@ -17,6 +17,7 @@ from app.loop import loop_factory
 from app.postgres import PostgresRepository
 from app.repository import DocumentLimitReached, NewDocument, QueryRecord, SessionExpired
 from scripts.migrate import migrate
+from scripts.seed_demo import DemoFile, replace_demo
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
@@ -240,6 +241,37 @@ def test_demo_search_sees_only_demo_documents(repo):
         own = await repo.search_vector("me", one_hot(0), False, 10)
         assert sorted(h.text for h in demo) == sorted(TEXTS)
         assert [h.text for h in own] == ["My own kettle notes."]
+
+    run(go())
+
+
+def demo_file(name, texts):
+    chunks = [Chunk(i, 1, text) for i, text in enumerate(texts)]
+    return DemoFile(name, "text/markdown", 10, 1, chunks)
+
+
+def test_seeding_replaces_the_demo_and_leaves_visitors_alone(repo):
+    async def go():
+        own_id = await ready_document(repo, "me", ["My own kettle notes."], [2])
+        replace_demo(URL, [demo_file("old.md", TEXTS)], [[one_hot(0), one_hot(1)]])
+        replace_demo(URL, [demo_file("new.md", TEXTS[:1])], [[one_hot(0)]])
+        documents = {d.name: d for d in await repo.list_documents("me")}
+        assert set(documents) == {"a.txt", "new.md"} and documents["a.txt"].id == own_id
+        demo = documents["new.md"]
+        assert (demo.is_demo, demo.status, demo.chunks_done, demo.chunks_total) == (
+            True,
+            "ready",
+            1,
+            1,
+        )
+        [hit] = await repo.search_text("me", "kettle", one_hot(0), True, 10)
+        assert (hit.document, hit.page) == ("new.md", 1)
+        assert await repo.claim_job("me", demo.id, uuid4(), 60) is None  # nobody can change it
+
+        # A failure part way through keeps the old set.
+        with pytest.raises(ValueError):
+            replace_demo(URL, [demo_file("broken.md", TEXTS)], [[one_hot(0)]])
+        assert "new.md" in {d.name for d in await repo.list_documents("me")}
 
     run(go())
 

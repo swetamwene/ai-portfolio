@@ -4,8 +4,10 @@ import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ingestAll, listDocuments, uploadFile } from "../lib/api";
+import { DEMO_QUESTIONS } from "../lib/demo";
 import type { Doc } from "../lib/types";
 import { AskPanel } from "./AskPanel";
+import { DemoDocuments } from "./DemoDocuments";
 import { Documents } from "./Documents";
 
 export function Workspace() {
@@ -84,11 +86,10 @@ export function Workspace() {
           <button
             type="button"
             disabled={demos.length === 0}
-            aria-pressed={demo}
             onClick={() => setDemo((on) => !on)}
-            className="mt-3 rounded border border-ink px-3 py-1 font-bold disabled:opacity-40 aria-pressed:bg-marker"
+            className="mt-3 rounded border border-ink px-3 py-1 font-bold bg-marker disabled:bg-transparent disabled:opacity-40"
           >
-            {demo ? "Using demo documents" : "Try demo"}
+            {demo ? "Use my own documents" : "Try demo"}
           </button>
           {documents !== null && demos.length === 0 && (
             <span className="ml-2 text-sm text-ink-soft">Demo documents are not loaded yet.</span>
@@ -106,17 +107,22 @@ export function Workspace() {
           <p role="status">Loading…</p>
         ) : (
           <div className="grid gap-8 md:grid-cols-[18rem_1fr]">
-            <Documents
-              documents={own}
-              busyId={busyId}
-              uploading={uploading}
-              notice={notice}
-              onUpload={upload}
-              onResume={process}
-            />
+            {demo ? (
+              <DemoDocuments documents={demos} />
+            ) : (
+              <Documents
+                documents={own}
+                busyId={busyId}
+                uploading={uploading}
+                notice={notice}
+                onUpload={upload}
+                onResume={process}
+              />
+            )}
             <AskPanel
               key={String(demo)}
               demo={demo}
+              examples={demo ? DEMO_QUESTIONS : []}
               canAsk={searchable.some((d) => d.status === "ready")}
             />
           </div>

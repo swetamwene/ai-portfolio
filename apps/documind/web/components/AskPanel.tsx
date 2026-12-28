@@ -8,9 +8,9 @@ import { Answer } from "./Answer";
 import { SourceLines } from "./SourceLines";
 import { Sources } from "./Sources";
 
-type Props = { demo: boolean; canAsk: boolean };
+type Props = { demo: boolean; examples: string[]; canAsk: boolean };
 
-export function AskPanel({ demo, canAsk }: Props) {
+export function AskPanel({ demo, examples, canAsk }: Props) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<AnswerState>(IDLE);
   const [asked, setAsked] = useState(0); // restarts the passage animation per question
@@ -18,15 +18,19 @@ export function AskPanel({ demo, canAsk }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const busy = answer.phase === "searching" || answer.phase === "answering";
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (!question.trim() || busy || !canAsk) return;
+    void run(question);
+  }
+
+  async function run(text: string) {
+    if (!text.trim() || busy || !canAsk) return;
     let state: AnswerState = { ...IDLE, phase: "searching" };
     setAsked((n) => n + 1);
     setActive(null);
     setAnswer(state);
     try {
-      for await (const update of ask(question, demo)) {
+      for await (const update of ask(text, demo)) {
         state = reduce(state, update);
         setAnswer(state);
       }
@@ -58,6 +62,26 @@ export function AskPanel({ demo, canAsk }: Props) {
           {busy ? "Working…" : "Ask"}
         </button>
       </form>
+
+      {examples.length > 0 && (
+        <ul aria-label="Sample questions" className="mt-3 flex flex-wrap gap-2 text-sm">
+          {examples.map((example) => (
+            <li key={example}>
+              <button
+                type="button"
+                disabled={busy || !canAsk}
+                onClick={() => {
+                  setQuestion(example);
+                  void run(example);
+                }}
+                className="rounded border border-rule bg-white px-2 py-1 text-left hover:border-ink disabled:opacity-40"
+              >
+                {example}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div ref={container} className="relative mt-6 grid gap-6 lg:grid-cols-2 lg:gap-16">
         <section aria-label="Answer">
