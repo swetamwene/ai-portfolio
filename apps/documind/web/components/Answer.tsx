@@ -32,7 +32,7 @@ export function Answer({ state, active, onActive }: Props) {
     // Plain text: React escapes it, so document content cannot inject markup. The model writes
     // ids as [P1]; the finished answer and the passage list say 1.
     return (
-      <p aria-live="polite" className="font-serif text-lg leading-relaxed">
+      <p aria-live="polite" className="whitespace-pre-line font-serif text-lg leading-relaxed">
         {state.draft.replace(/\[P(\d+)/g, "[$1") || "Reading the passages…"}
       </p>
     );
@@ -40,7 +40,7 @@ export function Answer({ state, active, onActive }: Props) {
   const uncited = state.sentences.filter((s) => s.sources.length === 0).length;
   return (
     <div>
-      <p className="font-serif text-lg leading-loose">
+      <p className="whitespace-pre-line font-serif text-lg leading-loose">
         {state.sentences.map((sentence, index) => {
           const text = sentence.text.replace(/\s*(\[\d+\])+/g, "");
           // The last word and the chips must not separate: a chip that wraps to the next
@@ -53,7 +53,8 @@ export function Answer({ state, active, onActive }: Props) {
                 ? "bg-marker"
                 : "";
           return (
-            <span key={index}>
+            // The API returns each list item as its own sentence: start those on a new line.
+            <span key={index} className={/^[-*•]\s/.test(text) ? "block" : undefined}>
               <span className={mark}>{text.slice(0, cut)}</span>
               <span className="whitespace-nowrap" data-sentence={index}>
                 <span className={mark}>{text.slice(cut)}</span>

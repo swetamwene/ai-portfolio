@@ -34,6 +34,19 @@ describe("Answer", () => {
     expect(chip.parentElement?.textContent).toBe("fast.1");
   });
 
+  it("starts each list item on its own line", () => {
+    show({
+      ...IDLE,
+      phase: "done",
+      sentences: [
+        { text: "It does not cover:\n- water [1]", sources: [1] },
+        { text: "- falls [1]", sources: [1] },
+      ],
+    });
+    expect(screen.getByText("falls").closest(".block")?.textContent).toMatch(/^- falls/);
+    expect(screen.getByText(/does not cover/).closest(".whitespace-pre-line")).toBeTruthy();
+  });
+
   it("removes streamed text when the answer is withdrawn", () => {
     let state = reduce(answering, { event: "token", data: { text: "Made up claim." } });
     state = reduce(state, { event: "refused", data: { reason: "no_citations" } });
