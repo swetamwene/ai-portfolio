@@ -45,7 +45,7 @@ def names(events):
 def test_streams_retrieval_tokens_then_a_cited_answer(world):
     events = ask(world)
     assert names(events) == ["retrieval", "token", "token", "done"]
-    assert "".join(d["text"] for n, d in events if n == "token") == "The kettle boils fast [1]."
+    assert "".join(d["text"] for n, d in events if n == "token") == "The kettle boils fast [P1]."
     done = events[-1][1]
     assert done["citations"] == [1]
     assert done["sentences"] == [{"text": "The kettle boils fast [1].", "sources": [1]}]
@@ -79,13 +79,13 @@ def test_model_not_found_is_a_refusal_and_never_reaches_the_screen(world, pieces
 
 
 def test_answer_that_only_starts_like_not_found_is_streamed(world):
-    world.generator.pieces = ["NOT", "E: it boils fast [1]."]
+    world.generator.pieces = ["NOT", "E: it boils fast [P1]."]
     events = ask(world)
     assert names(events) == ["retrieval", "token", "done"]
-    assert events[1][1]["text"] == "NOTE: it boils fast [1]."
+    assert events[1][1]["text"] == "NOTE: it boils fast [P1]."
 
 
-@pytest.mark.parametrize("answer", ["It boils fast.", "It boils fast [9]."])
+@pytest.mark.parametrize("answer", ["It boils fast.", "It boils fast [P9].", "It boils fast [1]."])
 def test_answer_without_a_real_citation_is_withdrawn(world, answer):
     world.generator.pieces = [answer]
     assert ask(world)[-1] == ("refused", {"reason": "no_citations"})
@@ -155,14 +155,26 @@ def test_a_document_cannot_close_its_passage_tag():
 
 
 def test_read_citations():
-    answer, sentences = read_citations("One [1, 7]. Two. [2] Three [8].", 2)
+    answer, sentences = read_citations("One [P1, P7]. Two. [P2] Three [P8].", 2)
     assert answer == "One [1]. Two. [2] Three."
     assert [s["sources"] for s in sentences] == [[1], [2], []]
 
 
+def test_a_section_number_is_not_a_citation():
+    # Passage 2 exists, but "[2]" is a heading number the model copied from the text.
+    answer, sentences = read_citations("Two years [P1][2]. No water damage [5].", 5)
+    assert answer == "Two years [1]. No water damage."
+    assert [s["sources"] for s in sentences] == [[1], []]
+
+
+def test_the_prompt_lists_the_valid_ids():
+    prompt = build_prompt("q", [hit(1), hit(2)])
+    assert 'id="P2"' in prompt and "Valid passage ids: P1, P2\n" in prompt
+
+
 def test_streamed_request_logs_the_full_duration(world):
     async def slow(system, prompt):
-        yield "Slow answer [1]."
+        yield "Slow answer [P1]."
         await asyncio.sleep(0.3)
 
     world.generator.stream = slow
@@ -183,7 +195,7 @@ def test_streamed_request_logs_the_full_duration(world):
 
 
 def test_uncited_sentences_are_kept_and_counted(world):
-    world.generator.pieces = ["It boils fast [1]. It is also blue. Buy two."]
+    world.generator.pieces = ["It boils fast [P1]. It is also blue. Buy two."]
     done = ask(world)[-1][1]
     assert [s["sources"] for s in done["sentences"]] == [[1], [], []]
     assert done["uncited_sentences"] == 2

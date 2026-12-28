@@ -134,7 +134,7 @@ class FakeCounter:
 
 class FakeGenerator:
     def __init__(self):
-        self.pieces = ["The kettle ", "boils fast [1]."]
+        self.pieces = ["The kettle ", "boils fast [P1]."]
         self.error = None
         self.prompts = []
 

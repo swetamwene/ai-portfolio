@@ -29,10 +29,11 @@ export function Answer({ state, active, onActive }: Props) {
     );
   }
   if (state.phase === "answering") {
-    // Plain text: React escapes it, so document content cannot inject markup.
+    // Plain text: React escapes it, so document content cannot inject markup. The model writes
+    // ids as [P1]; the finished answer and the passage list say 1.
     return (
       <p aria-live="polite" className="font-serif text-lg leading-relaxed">
-        {state.draft || "Reading the passages…"}
+        {state.draft.replace(/\[P(\d+)/g, "[$1") || "Reading the passages…"}
       </p>
     );
   }
