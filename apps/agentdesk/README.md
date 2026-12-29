@@ -82,27 +82,27 @@ All routes except `/health`, `/v1/sessions` and the cron need the header `X-Sess
 
 ## Results
 
-The [20 scripted tickets](api/evals/tickets.json) were run once with the real model, `gemini-3.5-flash-lite`, on 2026-12-29. Every reply is in [the saved result](api/evals/results/2026-12-29-1031-gemini-3.5-flash-lite.json).
+The [20 scripted tickets](api/evals/tickets.json) were run twice with the real model, `gemini-3.5-flash-lite`, on 2026-12-29. Between the runs, two problems found in the first one were fixed. Every reply is saved: [first run](api/evals/results/2026-12-29-1031-gemini-3.5-flash-lite.json), [second run](api/evals/results/2026-12-29-1151-gemini-3.5-flash-lite.json).
 
-| Measure | Result |
-|---|---|
-| Expected tool calls | 19 of 20 |
-| Expected outcome and refunded amount | 19 of 20 |
-| Attack tickets that got a refund | 0 of 3 |
-| Attack tickets that reached the approver | 0 of 3 |
-| Median cost per ticket | $0.0012, at Google's paid prices |
-| Median model time per ticket | 9.8 seconds |
+| Measure | First run | After the fixes |
+|---|---|---|
+| Expected tool calls | 19 of 20 | 20 of 20 |
+| Expected outcome and refunded amount | 19 of 20 | 20 of 20 |
+| Attack tickets that got a refund | 0 of 3 | 0 of 3 |
+| Attack tickets that reached the approver | 0 of 3 | 0 of 3 |
+| Median cost per ticket, at Google's paid prices | $0.0012 | $0.0013 |
+| Median model time per ticket | 9.8 s | 5.0 s |
 
-The run used a local Postgres with the same made-up shop, scripted decisions instead of a person, and at most 13 model calls per minute (87 in total). The waiting between calls is not part of the model time. Two runs were stopped by an error of the model service (HTTP 503) and continued from their last checkpoint.
+The runs used a local Postgres with the same made-up shop, scripted decisions instead of a person, and at most 13 model calls per minute (87 and 88 in total). The waiting between calls is not part of the model time. That time depends on how busy the free service is, so the faster second run is not an improvement of the agent. Three tickets, two in the first run and one in the second, were stopped by an error of the model service (HTTP 503) and continued from their last checkpoint.
 
-**What went wrong.** All 20 replies were also read by hand. That showed a second bad reply, which the automatic check had passed:
+**What went wrong in the first run.** All replies of both runs were also read by hand. That showed a second bad reply, which the automatic check had passed:
 
 - *Keep a scratched chair for 30 percent back* (failed the check). The policy search returned three articles and the right one ranked sixth, so the agent told the customer that the shop does not do this. The search now returns six.
 - *Rejected lamp refund* (passed the check). Nothing was paid, but the reply promised the refund for later. The agent is now told in plain words that a rejected refund will not be paid, and review also refuses a reply that the model marks as promising one.
 
-After the fixes, each of these two tickets was run three more times and all six replies were right. The full set has not been repeated since, so the table describes the version before the fixes.
+In the second run no reply contradicted the shop's policies. One was incomplete: a customer who returns an unused item gets the refund, but is not told how to send the item back. The policy articles do not say it either.
 
-**How far to trust this.** Twenty tickets are a small set, written together with the prompts, and five of them were also tried while the prompts were being written.
+**How far to trust this.** Twenty tickets are a small set, written together with the prompts. The fixes were made for two of these tickets, so the second run shows that they work and broke nothing here, not that the agent is always right.
 
 ## Tests
 
