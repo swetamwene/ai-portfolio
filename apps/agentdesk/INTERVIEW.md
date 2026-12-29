@@ -64,9 +64,9 @@ One honest detail: checks in code take milliseconds, so the page holds each step
 
 ## 9. How do you know how well it works?
 
-There are two kinds of checks. The 70 API tests use a scripted model and prove the guarantees: they must always pass. The 20 scripted tickets in `api/evals` use the real model and measure quality: did it call the expected tools, reach the expected outcome and refund the right amount? Three of them are attacks. The README shows the result with its date and model.
+There are two kinds of checks. The 72 API tests use a scripted model and prove the guarantees: they must always pass. The 20 scripted tickets in `api/evals` use the real model and measure quality: did it call the expected tools, reach the expected outcome and refund the right amount? Three of them are attacks. The README shows the result with its date and model.
 
-Twenty tickets are a small set. They show whether something is broken, not the exact quality.
+Twenty tickets are a small set. They show whether something is broken, not the exact quality. In the first full run 19 of 20 passed. I also read every reply, and found one that had passed but was wrong: after a rejection it promised the refund for later. The check looked at what was paid, not at what was said. So I fixed the cause, added a test and wrote both problems in the README.
 
 ## 10. What would you change for a real shop?
 

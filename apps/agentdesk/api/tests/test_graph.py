@@ -33,6 +33,16 @@ def test_a_question_is_answered_without_an_approval(client, model):
     assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
 
 
+def test_a_search_with_other_words_still_finds_the_rule(client, model):
+    """The real model once searched like this and missed the rule about keeping a damaged item."""
+    policy = ("search_policy", {"query": "scratch refund percentage discount"})
+    model.turns = [[TRIAGE], [policy], [], [REPLY]]
+    visitor = Visitor(client)
+    [found] = results(visitor.run(visitor.new_ticket()), "tool_result")
+    titles = [article["title"] for article in found["result"]["articles"]]
+    assert "Keeping a damaged item" in titles
+
+
 def test_each_model_step_is_offered_only_its_own_tools(client, model):
     model.script_refund()
     visitor = Visitor(client)

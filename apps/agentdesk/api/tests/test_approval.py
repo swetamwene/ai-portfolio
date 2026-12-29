@@ -51,7 +51,26 @@ def test_rejecting_refunds_nothing_and_the_agent_sees_the_note(client, model, sq
     assert events[-1]["payload"]["outcome"] == "refund_rejected"
     assert refunds(sql) == []
     answer = model.requests[-1][1][-1]
-    assert answer["result"] == {"status": "rejected", "note_from_person": "Ask for a photo first"}
+    assert answer["result"] == {
+        "status": "rejected",
+        "result": "This refund will not be paid.",
+        "note_from_person": "Ask for a photo first",
+    }
+
+
+def test_after_a_rejection_the_reply_may_not_promise_the_refund(client, model, sql):
+    visitor = Visitor(client)
+    _, approval = visitor.ticket_waiting_for_approval(model, [REFUNDED_REPLY], [REPLY])
+    events = read_events(visitor.decide(approval, "rejected"))
+
+    first, second = [e["payload"] for e in events if e["type"] == "review"]
+    assert not first["allowed"] and "must not say or promise" in first["problem"]
+    assert second["allowed"]
+    assert events[-1]["payload"] == {
+        "outcome": "refund_rejected",
+        "reply": "Hello from the shop.",
+    }
+    assert refunds(sql) == []
 
 
 def test_a_second_decision_does_nothing(client, model, sql):

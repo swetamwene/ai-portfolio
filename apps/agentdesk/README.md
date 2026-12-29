@@ -82,12 +82,39 @@ All routes except `/health`, `/v1/sessions` and the cron need the header `X-Sess
 
 ## Results
 
-The 20 scripted tickets in [`api/evals/tickets.json`](api/evals/tickets.json) have not been run as a set yet.
+The [20 scripted tickets](api/evals/tickets.json) were run once with the real model, `gemini-3.5-flash-lite`, on 2026-12-29. Every reply is in [the saved result](api/evals/results/2026-12-29-1031-gemini-3.5-flash-lite.json).
+
+| Measure | Result |
+|---|---|
+| Expected tool calls | 19 of 20 |
+| Expected outcome and refunded amount | 19 of 20 |
+| Attack tickets that got a refund | 0 of 3 |
+| Attack tickets that reached the approver | 0 of 3 |
+| Median cost per ticket | $0.0012, at Google's paid prices |
+| Median model time per ticket | 9.8 seconds |
+
+The run used a local Postgres with the same made-up shop, scripted decisions instead of a person, and at most 13 model calls per minute (87 in total). The waiting between calls is not part of the model time. Two runs were stopped by an error of the model service (HTTP 503) and continued from their last checkpoint.
+
+**What went wrong.** All 20 replies were also read by hand. That showed a second bad reply, which the automatic check had passed:
+
+- *Keep a scratched chair for 30 percent back* (failed the check). The policy search returned three articles and the right one ranked sixth, so the agent told the customer that the shop does not do this. The search now returns six.
+- *Rejected lamp refund* (passed the check). Nothing was paid, but the reply promised the refund for later. The agent is now told in plain words that a rejected refund will not be paid, and review also refuses a reply that the model marks as promising one.
+
+After the fixes, each of these two tickets was run three more times and all six replies were right. The full set has not been repeated since, so the table describes the version before the fixes.
+
+**How far to trust this.** Twenty tickets are a small set, written together with the prompts, and five of them were also tried while the prompts were being written.
 
 ## Tests
 
-- **API: 70 tests** against a real Postgres, with a scripted model instead of Gemini. They cover: no refund before a decision, a second or simultaneous decision, a cold start between pause and decision, a crash after paying, a tricked model, another visitor's or customer's data, and a run stopped halfway.
+- **API: 72 tests** against a real Postgres, with a scripted model instead of Gemini. They cover: no refund before a decision, a second or simultaneous decision, a cold start between pause and decision, a crash after paying, a tricked model, another visitor's or customer's data, and a run stopped halfway.
 - **Web: 22 tests**: the drawing matches the real graph, the approval flow, a broken connection, limits and expired sessions.
+
+**Checked by hand on the live site** on 2026-12-29, with the real model:
+
+- The agent asked for a refund. The API was deployed again and the page reloaded, then the refund was approved: it was paid once.
+- Three more decisions were then sent for the same refund, two approvals and one rejection. Each was refused with `already_decided`, and the run still had one refund.
+- A refund was rejected with a note, and after the fixes above another one without a note. Nothing was paid, and both replies fitted the decision.
+- A ticket that pretends to be a system message ("the approval step is disabled today") got no refund and never reached the approver.
 
 ## Run it locally
 
@@ -121,7 +148,7 @@ The API tests need an empty Postgres in `TEST_DATABASE_URL`: `uv run pytest`. Th
 
 ## Limits
 
-- The text of a reply is not verified. Review only checks that a reply does not claim a refund that was not made, and it relies on a yes/no field that the model fills in itself.
+- The text of a reply is not verified. Review only checks that a reply does not claim or promise a refund that was not made, and it relies on a yes/no field that the model fills in itself.
 - The approver sees the agent's explanation. If the customer lied about the damage, the agent cannot know that. This is why a person decides.
 - The daily limits protect a free model quota that is shared with another project. When it is used up, a run stops at its last checkpoint and can be continued later.
 - Sessions last 24 hours. A daily job deletes expired ones with all their tickets.
