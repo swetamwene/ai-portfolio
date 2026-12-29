@@ -86,8 +86,10 @@ def test_short_waits_are_waited_out(ask):
 
 
 def test_a_long_wait_or_repeated_limit_gives_up(ask):
-    slow = httpx.Response(429, json={"error": {"details": [{"retryDelay": "3600s"}]}})
-    with pytest.raises(ProviderRateLimited):
+    quota = {"quotaId": "PerDay-FreeTier", "quotaValue": "500"}
+    details = [{"violations": [quota]}, {"retryDelay": "3600s"}]
+    slow = httpx.Response(429, json={"error": {"details": details}})
+    with pytest.raises(ProviderRateLimited, match="PerDay-FreeTier 500"):
         ask([slow])
     with pytest.raises(ProviderRateLimited):
         ask([httpx.Response(429, json={})] * 3)

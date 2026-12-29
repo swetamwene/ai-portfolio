@@ -45,6 +45,7 @@ class Reply:
     raw: dict
     calls: list[ToolCall] = field(default_factory=list)
     usage: Usage = Usage()
+    latency_ms: int = 0  # of the request that succeeded, without waits and retries
 
 
 class ChatModel(Protocol):

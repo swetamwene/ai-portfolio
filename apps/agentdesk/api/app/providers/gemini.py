@@ -2,6 +2,8 @@
 
 import asyncio
 import re
+import time
+from dataclasses import replace
 
 import httpx
 
@@ -46,6 +48,7 @@ class GeminiChatModel:
         }
         for attempt in range(1, ATTEMPTS + 1):
             last = attempt == ATTEMPTS
+            started = time.perf_counter()
             try:
                 response = await self._client.post(
                     self._url, headers=self._headers, json=body, timeout=30
@@ -56,7 +59,7 @@ class GeminiChatModel:
             if response.status_code == 429:
                 wait = retry_delay(response)
                 if last or wait > MAX_WAIT:
-                    raise ProviderRateLimited("model quota reached")
+                    raise ProviderRateLimited(f"model quota reached: {quota_name(response)}")
                 await asyncio.sleep(wait)
             elif response.status_code in (500, 503) and not last:
                 await asyncio.sleep(attempt)
@@ -65,7 +68,8 @@ class GeminiChatModel:
             else:
                 reply, finish_reason = read_reply(response)
                 if reply is not None:
-                    return reply
+                    elapsed = round((time.perf_counter() - started) * 1000)
+                    return replace(reply, latency_ms=elapsed)
                 if last or finish_reason not in RETRY_FINISH:
                     raise ProviderError(f"model stopped early: {finish_reason}")
         raise AssertionError("unreachable")
@@ -119,3 +123,9 @@ def retry_delay(response: httpx.Response) -> float:
     """Seconds to wait, from Google's RetryInfo ("retryDelay": "17s")."""
     match = re.search(r'"retryDelay":\s*"([\d.]+)s"', response.text)
     return float(match[1]) + 0.5 if match else 5.0
+
+
+def quota_name(response: httpx.Response) -> str:
+    """Which quota was reached and its size, for the log. Google names it in the error."""
+    found = re.findall(r'"(?:quotaId|quotaValue)":\s*"([\w-]+)"', response.text)
+    return " ".join(found) or "not named"

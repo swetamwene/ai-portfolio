@@ -102,6 +102,17 @@ def test_a_reply_cannot_claim_a_refund_that_was_not_made(client, model):
     assert events[-1]["payload"]["reply"] == "Hello from the shop."
 
 
+def test_written_out_line_breaks_become_real_ones(client, model):
+    model.turns = [
+        [TRIAGE],
+        [LOOKUP],
+        [],
+        [("draft_reply", {"says_refunded": False, "text": "Hello,\\n\\nBye"})],
+    ]
+    visitor = Visitor(client)
+    assert visitor.run(visitor.new_ticket())[-1]["payload"]["reply"] == "Hello,\n\nBye"
+
+
 def test_bad_arguments_go_back_to_the_model(client, model):
     model.turns = [
         [TRIAGE],

@@ -45,7 +45,8 @@ async def run_ticket(
     except LeaseLost:
         ended = True  # another request owns the run now and reports on it
         log.warning("lease lost", extra=log_extra)
-    except ProviderRateLimited:
+    except ProviderRateLimited as exc:
+        log.warning(str(exc), extra=log_extra)
         problem = ("model_rate_limited", "The model's free quota is used up for now.")
     except ProviderError:
         log.exception("model failed", extra=log_extra)
