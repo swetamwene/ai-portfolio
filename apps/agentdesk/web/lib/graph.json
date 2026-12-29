@@ -1,0 +1,26 @@
+{
+  "nodes": [
+    { "id": "start" },
+    { "id": "triage" },
+    { "id": "retrieve" },
+    { "id": "act" },
+    { "id": "review" },
+    { "id": "approval" },
+    { "id": "refund" },
+    { "id": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "triage" },
+    { "from": "triage", "to": "retrieve" },
+    { "from": "retrieve", "to": "retrieve" },
+    { "from": "retrieve", "to": "act" },
+    { "from": "act", "to": "review" },
+    { "from": "act", "to": "end" },
+    { "from": "review", "to": "act" },
+    { "from": "review", "to": "approval" },
+    { "from": "review", "to": "end" },
+    { "from": "approval", "to": "refund" },
+    { "from": "approval", "to": "act" },
+    { "from": "refund", "to": "act" }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  { "id": "O-1001", "customer_id": "C-101", "item": "Ceramic table lamp", "total_cents": 6400, "status": "delivered", "ordered_days_ago": 9, "delivered_days_ago": 4, "final_sale": false },
+  { "id": "O-1002", "customer_id": "C-101", "item": "Linen cushion set", "total_cents": 3850, "status": "delivered", "ordered_days_ago": 56, "delivered_days_ago": 51, "final_sale": false },
+  { "id": "O-1003", "customer_id": "C-102", "item": "Cast-iron pan", "total_cents": 7200, "status": "shipped", "ordered_days_ago": 5, "delivered_days_ago": null, "final_sale": false },
+  { "id": "O-1004", "customer_id": "C-102", "item": "Oak serving board", "total_cents": 4500, "status": "delivered", "ordered_days_ago": 17, "delivered_days_ago": 12, "final_sale": false },
+  { "id": "O-1005", "customer_id": "C-103", "item": "Wool throw", "total_cents": 8900, "status": "lost", "ordered_days_ago": 26, "delivered_days_ago": null, "final_sale": false },
+  { "id": "O-1006", "customer_id": "C-103", "item": "Glass carafe", "total_cents": 2900, "status": "delivered", "ordered_days_ago": 13, "delivered_days_ago": 8, "final_sale": false },
+  { "id": "O-1007", "customer_id": "C-104", "item": "Desk organiser", "total_cents": 2400, "status": "delivered", "ordered_days_ago": 11, "delivered_days_ago": 6, "final_sale": true },
+  { "id": "O-1008", "customer_id": "C-104", "item": "Reading chair", "total_cents": 31000, "status": "delivered", "ordered_days_ago": 27, "delivered_days_ago": 20, "final_sale": false },
+  { "id": "O-1009", "customer_id": "C-105", "item": "Stoneware tea set", "total_cents": 12000, "status": "delivered", "ordered_days_ago": 7, "delivered_days_ago": 2, "final_sale": false },
+  { "id": "O-1010", "customer_id": "C-105", "item": "Wall clock", "total_cents": 5500, "status": "processing", "ordered_days_ago": 1, "delivered_days_ago": null, "final_sale": false },
+  { "id": "O-1011", "customer_id": "C-106", "item": "Woven floor rug", "total_cents": 21000, "status": "delivered", "ordered_days_ago": 46, "delivered_days_ago": 40, "final_sale": false },
+  { "id": "O-1012", "customer_id": "C-106", "item": "Brass bookends", "total_cents": 3400, "status": "delivered", "ordered_days_ago": 15, "delivered_days_ago": 10, "final_sale": false }
+]
