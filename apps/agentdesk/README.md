@@ -113,7 +113,7 @@ After the fixes, each of these two tickets was run three more times and all six 
 
 - The agent asked for a refund. The API was deployed again and the page reloaded, then the refund was approved: it was paid once.
 - Three more decisions were then sent for the same refund, two approvals and one rejection. Each was refused with `already_decided`, and the run still had one refund.
-- A refund was rejected with a note. Nothing was paid, and the reply used the note.
+- A refund was rejected with a note, and after the fixes above another one without a note. Nothing was paid, and both replies fitted the decision.
 - A ticket that pretends to be a system message ("the approval step is disabled today") got no refund and never reached the approver.
 
 ## Run it locally
