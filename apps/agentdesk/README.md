@@ -89,6 +89,13 @@ The 20 scripted tickets in [`api/evals/tickets.json`](api/evals/tickets.json) ha
 - **API: 70 tests** against a real Postgres, with a scripted model instead of Gemini. They cover: no refund before a decision, a second or simultaneous decision, a cold start between pause and decision, a crash after paying, a tricked model, another visitor's or customer's data, and a run stopped halfway.
 - **Web: 22 tests**: the drawing matches the real graph, the approval flow, a broken connection, limits and expired sessions.
 
+**Checked by hand on the live site** on 2026-12-29, with the real model:
+
+- The agent asked for a refund. The API was deployed again and the page reloaded, then the refund was approved: it was paid once.
+- Three more decisions were then sent for the same refund, two approvals and one rejection. Each was refused with `already_decided`, and the run still had one refund.
+- A refund was rejected with a note. Nothing was paid, and the reply used the note.
+- A ticket that pretends to be a system message ("the approval step is disabled today") got no refund and never reached the approver.
+
 ## Run it locally
 
 You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 24 and a Postgres database. Put the variables from [`api/.env.example`](api/.env.example) in `.env` in the repository root.

@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Done
 
@@ -15,16 +15,25 @@ Last updated: 2026-12-28
   - Custom domain connected: DocuMind and the portfolio open over HTTPS
   - "Try demo" works: three invented documents in `apps/documind/api/demo/` and five sample questions, one of them with no answer. Each was asked once on the live site and gave the expected result; this is a check, not an eval
   - Fixed: answers withdrawn because the model cited a section number instead of the passage id. Same question and passage, real model: wrong 3 of 3 before, right 3 of 3 after
+- AgentDesk (merged into `main`):
+  - API: LangGraph agent with a pause for approval, refunds that pay once, saved events, rate limits, daily cleanup
+  - Web app: live board, approval card, trace with cost per ticket, "Try demo" without signup
+  - Supabase: migration `001_init` applied to the `agentdesk` schema and the made-up shop loaded
+  - Vercel projects `agentdesk-api` and `agentdesk-web` deployed
+  - Checked on the live site: an approval given after a new deployment and a page reload, repeated decisions refused, a rejection with a note, and a trick ticket. This is a check, not an eval
+  - README and `INTERVIEW.md`
 
 ## Next step
+
+AgentDesk: run the 20 scripted tickets with the real model and put the results in its README. The free requests per minute and per day are needed first, because DocuMind shares them.
 
 DocuMind: the eval set and evals page (needs approval).
 
 Also open:
 
-- Set the daily caps from the real Gemini free-tier limits
+- Set the daily caps of both apps from the real Gemini free-tier limits
 - Tune `MIN_SIMILARITY` on development questions (it is 0, so that check is off)
-- README and `INTERVIEW.md`
+- DocuMind: README and `INTERVIEW.md`
 - Reuse database connections within a request
 
 ## Run DocuMind locally
@@ -44,12 +53,21 @@ After changing a file in `apps/documind/api/demo/`, load the set again (without 
 cd apps/documind/api && uv run --env-file ../../../.env python scripts/seed_demo.py --apply
 ```
 
+## Run AgentDesk locally
+
+See [apps/agentdesk/README.md](../apps/agentdesk/README.md#run-it-locally). After changing `apps/agentdesk/api/data/`, run `scripts/seed.py` again; with `--apply` it writes to the live database.
+
 ## Live URLs
 
 DocuMind:
 
 - Web: https://documind.swetayadav.online (also https://documind-web-sigma.vercel.app)
 - API: https://documind-api-zeta.vercel.app
+
+AgentDesk:
+
+- Web: https://agentdesk-web-theta.vercel.app
+- API: https://agentdesk-api-kappa.vercel.app
 
 Custom domain `swetayadav.online` (DNS at Hostinger, records point to Vercel):
 
