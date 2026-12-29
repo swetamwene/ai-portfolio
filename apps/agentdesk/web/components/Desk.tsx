@@ -129,9 +129,17 @@ export function Desk() {
         )
       )}
 
-      {tickets.length > 1 && (
+      {tickets.length > 0 && (
         <section aria-label="Your tickets">
-          <h2 className="font-plate text-2xl font-semibold">Your tickets</h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 className="font-plate text-2xl font-semibold">Your tickets</h2>
+            <p className="flex flex-wrap items-center gap-3 text-ink-soft">
+              A refunded order stays refunded.
+              <button disabled={busy} onClick={() => void desk.startOver()} className={pick}>
+                Start over
+              </button>
+            </p>
+          </div>
           <ul className="mt-2 divide-y divide-panel-deep border-y border-panel-deep">
             {tickets.map((item) => (
               <li key={item.id}>

@@ -133,6 +133,20 @@ it("replaces an expired session once, without bothering the visitor", async () =
   expect(localStorage.getItem("agentdesk.session")).toBe("token-1");
 });
 
+it("starts over as a new visitor", async () => {
+  render(<Desk />);
+  await startDemo();
+  await screen.findByText("The agent asks to refund $64.00");
+  answers["GET /v1/tickets"] = () => Response.json([]);
+  const button = screen.getByText("Start over");
+  await waitFor(() => expect(button).toHaveProperty("disabled", false));
+  fireEvent.click(button);
+  await waitFor(() => expect(screen.queryByText(/The agent asks/)).toBeNull());
+  await waitFor(() =>
+    expect(sent.filter(({ path }) => path === "POST /v1/sessions")).toHaveLength(2),
+  );
+});
+
 it("ignores events it cannot place, such as an empty stream", async () => {
   answers["POST /v1/tickets/t-1/run"] = () => sse([]);
   answers["GET /v1/runs/r-1/trace"] = () =>

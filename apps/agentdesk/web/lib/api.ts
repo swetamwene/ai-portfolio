@@ -47,6 +47,9 @@ async function getToken(): Promise<string> {
   return creating;
 }
 
+/** Forget this visitor. The next request starts a new session, in which nothing is refunded. */
+export const forgetSession = () => localStorage.removeItem(TOKEN_KEY);
+
 /** A request with the session token. An expired session is replaced once, silently. */
 async function request(path: string, body?: object, method = "GET"): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
@@ -56,7 +59,7 @@ async function request(path: string, body?: object, method = "GET"): Promise<Res
     if (response.ok) return response;
     const error = await toError(response);
     if (error.code !== "session_expired" || attempt > 0) throw error;
-    localStorage.removeItem(TOKEN_KEY);
+    forgetSession();
   }
 }
 

@@ -92,6 +92,13 @@ export function useDesk() {
     [act, refresh],
   );
 
+  const startOver = useCallback(() => {
+    api.forgetSession();
+    setOpenId(null);
+    setEvents([]);
+    return load();
+  }, [load]);
+
   const send = useCallback(
     (ticket: NewTicket) =>
       act(async (isLatest) => {
@@ -124,5 +131,18 @@ export function useDesk() {
   }, [load]);
 
   const ticket = tickets.find(({ id }) => id === openId) ?? null;
-  return { shop, tickets, ticket, events, busy, error, load, open, send, resume, decide };
+  return {
+    shop,
+    tickets,
+    ticket,
+    events,
+    busy,
+    error,
+    load,
+    open,
+    startOver,
+    send,
+    resume,
+    decide,
+  };
 }
