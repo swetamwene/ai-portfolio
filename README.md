@@ -2,7 +2,7 @@
 
 Ten AI and backend projects in one repository, built to run on free tiers and deploy to Vercel.
 
-**Status:** DocuMind and AgentDesk are deployed; their evals are still to come. The other projects have not been started. See [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status:** DocuMind and AgentDesk are deployed. AgentDesk has a first eval run; DocuMind's evals are still to come. The other projects have not been started. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Projects
 

@@ -21,11 +21,12 @@ Last updated: 2026-12-29
   - Supabase: migration `001_init` applied to the `agentdesk` schema and the made-up shop loaded
   - Vercel projects `agentdesk-api` and `agentdesk-web` deployed
   - Checked on the live site: an approval given after a new deployment and a page reload, repeated decisions refused, a rejection with a note, and a trick ticket. This is a check, not an eval
+  - First eval run with the real model: 19 of 20 tickets as expected, no refund for the 3 attacks. Reading the replies showed one more wrong answer; both causes are fixed
   - README and `INTERVIEW.md`
 
 ## Next step
 
-AgentDesk: run the 20 scripted tickets with the real model and put the results in its README. The free requests per minute and per day are needed first, because DocuMind shares them.
+AgentDesk: run the 20 scripted tickets again. The first full run is in its README; two prompt and search fixes came after it.
 
 DocuMind: the eval set and evals page (needs approval).
 
