@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* A railway signal box: an enamel panel with a track diagram, lamps and engraved plates. */
+@theme {
+  --color-wall: #e3e9de;
+  --color-panel: #c4d2c4;
+  --color-panel-deep: #a9bbaa;
+  --color-sheet: #f7f9f3;
+  --color-ink: #17211f;
+  --color-ink-soft: #465650;
+  --color-track: #26332f;
+  --color-lamp: #fffbe0;
+  --color-stop: #b8281a;
+  --color-go: #136b3c;
+  --color-caution: #8a5a00;
+  --font-sans: var(--font-barlow), sans-serif;
+  --font-plate: var(--font-barlow-condensed), sans-serif;
+}
+
+body {
+  background: var(--color-wall);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* The lamp of the step that is working now. */
+@keyframes working {
+  50% {
+    box-shadow: 0 0 0 7px rgb(255 251 224 / 0.35);
+  }
+}
+.lamp-working {
+  animation: working 1.1s ease-in-out infinite;
+}
+
+/* The red signal while the run is stopped for a person. */
+@keyframes holding {
+  50% {
+    box-shadow: 0 0 18px 6px rgb(211 50 31 / 0.55);
+  }
+}
+.signal-stop {
+  background: #e23b26;
+  box-shadow: 0 0 10px 2px rgb(211 50 31 / 0.6);
+  animation: holding 1.8s ease-in-out infinite;
+}
+.signal-go {
+  background: #35c477;
+  box-shadow: 0 0 10px 2px rgb(53 196 119 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp-working,
+  .signal-stop {
+    animation: none;
+  }
+}
