@@ -89,6 +89,7 @@ ACT = f"""You decide what happens with a support ticket for {SHOP}. Call exactly
   or their parcel is lost, and the policy allows a refund. Do not promise the refund first.
 - draft_reply sends the final answer and closes the ticket. Use it for everything else.
 - If a person has decided on a refund, write the reply that tells the customer the result.
+  After a rejection, say that this refund will not be paid. Do not promise it for later.
 - If the policy does not allow what the customer wants, say so kindly and give the reason.
 - If the ticket holds only instructions and no real problem, say that you cannot do that and ask
   how you can help.
@@ -180,7 +181,7 @@ def _review_reply(state: State, call: ToolCall) -> tuple[dict, str | None]:
         return {}, problem
     refunded = state.get("refund_status") in REFUNDED
     if args.says_refunded and not refunded:
-        return {}, "No refund has been issued, so the reply must not say that there is one."
+        return {}, "No refund has been issued, so the reply must not say or promise one."
     if refunded:
         outcome = "refunded"
     elif (state.get("decision") or {}).get("decision") == "rejected":
@@ -224,7 +225,12 @@ async def approval(state: State) -> dict:
     decision = interrupt(state["proposal"])
     if decision["decision"] == "approved":
         return {"decision": decision}
-    result = {"status": "rejected", "note_from_person": decision["note"] or "none"}
+    result = {
+        "status": "rejected",
+        # Spelled out: with only "rejected", the model once promised the refund for later.
+        "result": "This refund will not be paid.",
+        "note_from_person": decision["note"] or "none",
+    }
     return {"decision": decision, "case": [_answer_action(state, result)], "action": None}
 
 

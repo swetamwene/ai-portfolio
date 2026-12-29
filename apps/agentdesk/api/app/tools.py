@@ -13,7 +13,9 @@ from app.providers.base import Tool, ToolCall
 from app.refund_rules import money
 from app.repository import Order, Repository
 
-POLICY_RESULTS = 3
+# Keyword search ranks by shared words, so the right article can be some places down. The articles
+# are short: six cost about 300 tokens, a missed rule costs a wrong answer.
+POLICY_RESULTS = 6
 
 Category = Literal["refund", "delivery", "product", "account", "other"]
 
@@ -41,7 +43,9 @@ class IssueRefund(BaseModel):
 
 
 class DraftReply(BaseModel):
-    says_refunded: bool = Field(description="Does this reply tell the customer they are refunded?")
+    says_refunded: bool = Field(
+        description="Does this reply tell the customer that they are, or will be, refunded?"
+    )
     text: str = Field(min_length=1, max_length=1500)
 
 
