@@ -181,7 +181,8 @@ async def main(only: list[str], save: bool) -> None:
     if save:
         folder = ROOT / "evals" / "results"
         folder.mkdir(exist_ok=True)
-        path = folder / f"{report['run_at'][:10]}-{settings.generation_model}.json"
+        when = report["run_at"][:16].replace("T", "-").replace(":", "")
+        path = folder / f"{when}-{settings.generation_model}.json"
         path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"Saved {path.name}")
     else:
